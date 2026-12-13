@@ -1,0 +1,2 @@
+"Comparison","Mean_difference","CI_lower","CI_upper","T_statistic","Degrees_of_freedom","P_value","Alpha","Decision"
+"good minus bad",1.00448412715704,0.888875507623886,1.12009274669019,17.0347922871521,3868.86952293078,8.38199735085615e-63,0.05,"Reject H0"

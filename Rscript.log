@@ -1,0 +1,31 @@
+Rows read: 4001 
+Creator-credit rows removed: 1 
+Apple records analysed: 4000 
+
+Juiciness by quality group
+ Quality Count      Mean     SD    Median    IQR
+    good  2004 1.0133555 1.6895 1.0241904 2.2576
+     bad  1996 0.0088714 2.0241 0.0052413 2.8074
+
+Welch two-sample t-test (good minus bad)
+
+	Welch Two Sample t-test
+
+data:  juiciness_by_quality[["good"]] and juiciness_by_quality[["bad"]]
+t = 17.035, df = 3868.9, p-value < 2.2e-16
+alternative hypothesis: true difference in means is not equal to 0
+95 percent confidence interval:
+ 0.8888755 1.1200927
+sample estimates:
+  mean of x   mean of y 
+1.013355548 0.008871421 
+
+Mean difference: 1.0045 
+Decision at alpha = 0.05 : Reject H0 
+null device 
+          1 
+null device 
+          1 
+
+Figures saved in outputs/figures 
+Tables saved in outputs/tables 
