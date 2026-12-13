@@ -123,7 +123,19 @@ invisible(dev.off())
 # Shared bins and axis limits make the histogram panels comparable.
 bin_edges <- hist(apples$Juiciness, breaks = "FD", plot = FALSE)$breaks
 group_histograms <- lapply(juiciness_by_quality, hist, breaks = bin_edges, plot = FALSE)
-max_count <- max(vapply(group_histograms, function(x) max(x$counts), numeric(1)))
+curve_scores <- seq(min(bin_edges), max(bin_edges), length.out = 401)
+bin_width <- diff(bin_edges)[1]
+
+# Scale each fitted normal density to the histogram's count axis.
+normal_counts <- lapply(quality_levels, function(quality) {
+  scores <- juiciness_by_quality[[quality]]
+  dnorm(curve_scores, mean = group_means[[quality]], sd = sd(scores)) *
+    length(scores) * bin_width
+})
+names(normal_counts) <- quality_levels
+max_count <- max(unlist(lapply(group_histograms, function(x) x$counts)),
+                 unlist(normal_counts))
+count_limit <- ceiling(1.05 * max_count / 50) * 50
 
 png(file.path(figures_dir, "juiciness_histograms.png"),
     width = 8, height = 4.5, units = "in", res = 300)
@@ -132,13 +144,16 @@ for (quality in quality_levels) {
   plot(
     group_histograms[[quality]],
     col = group_colours[[quality]], border = "white",
-    xlim = range(bin_edges), ylim = c(0, max_count),
+    xlim = range(bin_edges), ylim = c(0, count_limit),
     main = group_labels[[quality]],
     xlab = "Juiciness score", ylab = "Number of apples"
   )
   mean_score <- group_means[[quality]]
-  segments(mean_score, 0, mean_score, max_count, lty = 2, lwd = 2)
-  legend("topright", legend = "Mean", lty = 2, lwd = 2, bty = "n")
+  segments(mean_score, 0, mean_score, count_limit, lty = 2, lwd = 2)
+  lines(curve_scores, normal_counts[[quality]], col = "#17365D", lwd = 2.5)
+  legend("topright", legend = c("Mean", "Fitted normal"),
+         col = c("black", "#17365D"), lty = c(2, 1),
+         lwd = c(2, 2.5), cex = 0.8, bty = "n")
 }
 mtext("Distribution of juiciness scores by quality", side = 3, outer = TRUE, font = 2)
 invisible(dev.off())
