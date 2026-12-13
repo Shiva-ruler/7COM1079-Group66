@@ -9,7 +9,8 @@ expected_columns <- c(
 )
 
 raw_apples <- read.csv(
-  dataset_path, colClasses = "character", na.strings = "", strip.white = TRUE
+  dataset_path, colClasses = "character", na.strings = "",
+  strip.white = TRUE, check.names = FALSE
 )
 if (!identical(names(raw_apples), expected_columns)) {
   stop("The CSV columns do not match the expected apple-quality dataset.")
@@ -62,9 +63,9 @@ cat("Juiciness by quality group\n")
 print(group_summary, row.names = FALSE, digits = 5)
 
 # 4. Test whether mean juiciness differs between good and bad apples.
-# H0: The two population means are equal.
-# H1: The two population means differ.
-# Welch's test allows the groups to have different variances.
+# H0: The mean juiciness scores are equal for the two quality groups.
+# H1: The mean juiciness scores differ between the two quality groups.
+# Welch's test assumes independent observations and allows unequal variances.
 alpha <- 0.05
 welch_test <- t.test(
   juiciness_by_quality[["good"]], juiciness_by_quality[["bad"]],
@@ -72,7 +73,7 @@ welch_test <- t.test(
 )
 test_summary <- data.frame(
   Comparison = "good minus bad",
-  Mean_difference = group_summary$Mean[1] - group_summary$Mean[2],
+  Mean_difference = welch_test$estimate[[1]] - welch_test$estimate[[2]],
   CI_lower = welch_test$conf.int[1],
   CI_upper = welch_test$conf.int[2],
   T_statistic = unname(welch_test$statistic),
@@ -84,8 +85,10 @@ test_summary <- data.frame(
 
 cat("\nWelch two-sample t-test (good minus bad)\n")
 print(welch_test)
-cat("Mean difference:", format(test_summary$Mean_difference, digits = 5), "\n")
-cat("Decision at alpha =", alpha, ":", test_summary$Decision, "\n")
+cat(sprintf("Mean difference (good minus bad): %.4f score points\n",
+            test_summary$Mean_difference))
+cat(sprintf("p-value (scientific notation): %.6e\n", test_summary$P_value))
+cat(sprintf("Decision at alpha = %.2f: %s\n", alpha, test_summary$Decision))
 
 # Write the numeric results used in the report.
 figures_dir <- file.path("outputs", "figures")
@@ -95,18 +98,27 @@ dir.create(tables_dir, recursive = TRUE, showWarnings = FALSE)
 write.csv(group_summary, file.path(tables_dir, "juiciness_summary.csv"), row.names = FALSE)
 write.csv(test_summary, file.path(tables_dir, "welch_test.csv"), row.names = FALSE)
 
-# 5. Export figures directly from R.
-group_colours <- c(good = "#176B83", bad = "#A34A22")
+# 5. Export figures directly from R. Mark the group means to match the study question.
+group_colours <- c(good = "#6CB6CA", bad = "#E9A17F")
+group_labels <- setNames(
+  sprintf("%s (n = %d)", c("Good", "Bad"), group_counts), quality_levels
+)
+group_means <- setNames(group_summary$Mean, quality_levels)
 
 png(file.path(figures_dir, "juiciness_boxplot.png"),
     width = 7, height = 4.5, units = "in", res = 300)
 par(mar = c(4.4, 4.5, 3, 1))
 boxplot(
   Juiciness ~ Quality, data = apples,
-  names = c("Good", "Bad"), col = group_colours,
+  names = group_labels, col = group_colours,
   main = "Juiciness by apple quality", xlab = "Quality label", ylab = "Juiciness score"
 )
-dev.off()
+points(seq_along(quality_levels), group_means, pch = 23, bg = "white", cex = 1.3)
+legend(
+  "top", legend = c("Mean", "Median"), pch = c(23, NA), pt.bg = "white",
+  lty = c(0, 1), lwd = c(1, 2), horiz = TRUE, bty = "n", inset = 0.02
+)
+invisible(dev.off())
 
 # Shared bins and axis limits make the histogram panels comparable.
 bin_edges <- hist(apples$Juiciness, breaks = "FD", plot = FALSE)$breaks
@@ -121,12 +133,15 @@ for (quality in quality_levels) {
     group_histograms[[quality]],
     col = group_colours[[quality]], border = "white",
     xlim = range(bin_edges), ylim = c(0, max_count),
-    main = if (quality == "good") "Good" else "Bad",
+    main = group_labels[[quality]],
     xlab = "Juiciness score", ylab = "Number of apples"
   )
+  mean_score <- group_means[[quality]]
+  segments(mean_score, 0, mean_score, max_count, lty = 2, lwd = 2)
+  legend("topright", legend = "Mean", lty = 2, lwd = 2, bty = "n")
 }
 mtext("Distribution of juiciness scores by quality", side = 3, outer = TRUE, font = 2)
-dev.off()
+invisible(dev.off())
 
 cat("\nFigures saved in", figures_dir, "\n")
 cat("Tables saved in", tables_dir, "\n")
